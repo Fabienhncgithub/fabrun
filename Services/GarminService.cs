@@ -8,7 +8,8 @@ using FabRun.Api.Infrastructure.Persistence;
 namespace FabRun.Api.Services;
 
 // Personal API: a single account configured by the owner of this private dashboard.
-public sealed class GarminService(IHttpClientFactory clients, IConfiguration config, GarminTokenStore? tokenStore = null) : FabRun.Api.Abstractions.External.IActivityStreams
+public sealed class GarminService(IHttpClientFactory clients, IConfiguration config, GarminTokenStore? tokenStore = null,
+    GarminActivityStore? activityStore = null) : FabRun.Api.Abstractions.External.IActivityStreams
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(15);
     private const int WeightLookbackDays = 180;
@@ -106,6 +107,7 @@ public sealed class GarminService(IHttpClientFactory clients, IConfiguration con
     }
 
     private (DateTimeOffset Time, List<Activity> Activities)? allActivitiesCache;
+    public string? ActivitySyncWarning { get; private set; }
     private readonly Dictionary<long, DistanceStream?> streamCache = new();
     private const int MaxCachedStreams = 120;
 
@@ -115,6 +117,8 @@ public sealed class GarminService(IHttpClientFactory clients, IConfiguration con
         await gate.WaitAsync(ct);
         try
         {
+            if (allActivitiesCache is null && activityStore is not null && await activityStore.LoadAsync() is { } saved)
+                allActivitiesCache = (saved.SyncedAtUtc, saved.Activities);
             if (!refresh && allActivitiesCache is { } cached && cached.Time > DateTimeOffset.UtcNow - CacheDuration)
                 return cached.Activities;
             using var client = clients.CreateClient("Garmin");
@@ -132,7 +136,19 @@ public sealed class GarminService(IHttpClientFactory clients, IConfiguration con
             }
             var result = activities.DistinctBy(a => a.id).ToList();
             allActivitiesCache = (DateTimeOffset.UtcNow, result);
+            ActivitySyncWarning = null;
+            if (activityStore is not null) await activityStore.SaveAsync(allActivitiesCache.Value.Time, result);
             return result;
+        }
+        catch (Exception ex) when (allActivitiesCache is not null && !ct.IsCancellationRequested
+            && (ex is HttpRequestException { StatusCode: null or HttpStatusCode.TooManyRequests }
+                || ex is HttpRequestException http && (int?)http.StatusCode >= 500
+                || ex is TaskCanceledException))
+        {
+            var saved = allActivitiesCache.Value;
+            var date = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(saved.Time, "Europe/Zurich");
+            ActivitySyncWarning = $"Garmin ne répond pas. Activités sauvegardées du {date:dd.MM.yyyy à HH:mm} affichées ; les nouvelles sorties ne sont pas encore synchronisées.";
+            return saved.Activities;
         }
         finally { gate.Release(); }
     }

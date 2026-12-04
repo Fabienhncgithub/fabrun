@@ -77,6 +77,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [accessAuthenticated, setAccessAuthenticated] = useState<boolean | null>(null);
   const [accessPassword, setAccessPassword] = useState("");
   const [accessError, setAccessError] = useState<string | null>(null);
@@ -318,6 +319,7 @@ export default function App() {
       setSettingsLoading(true);
       setErr(null);
       const data = await fetchDashboard(refresh);
+      setSyncWarning(data.syncWarning ?? null);
       setRows(data.activities ?? null);
       setHeatmapRows(data.heatmapActivities ?? data.activities ?? null);
       setKpisAllTime(data.kpis ?? null);
@@ -449,6 +451,7 @@ export default function App() {
       />
 
       <main className="main" id="dashboard-content" tabIndex={-1}>
+        {syncWarning && <div className="alert dashboard-error" role="status"><div><strong>Synchronisation Garmin en attente</strong><p>{syncWarning}</p></div></div>}
         {err && (
           <div className="alert dashboard-error" role="alert">
             <div><strong>Actualisation impossible</strong><p>{rows ? "Tes dernières données restent affichées. Tu peux réessayer." : err}</p></div>

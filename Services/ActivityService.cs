@@ -10,6 +10,7 @@ namespace FabRun.Api.Services;
 /// </summary>
 public sealed class ActivityService(GarminService garmin, IActivityArchive archive, ShoeService shoes)
 {
+    public string? SyncWarning => garmin.ActivitySyncWarning;
     public async Task<long> OwnerIdAsync() => (await archive.LoadAsync())?.AthleteId ?? 0;
 
     public async Task<List<Activity>> AllAsync(bool refresh, CancellationToken ct)

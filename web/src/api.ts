@@ -136,6 +136,7 @@ export type AthleteSettingsInput = {
 };
 
 type DashboardResponse = {
+  syncWarning?: string | null;
   activities: Activity[];
   heatmapActivities: Activity[];
   kpis: Kpis;

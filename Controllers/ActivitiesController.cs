@@ -51,6 +51,7 @@ public class ActivitiesController(ActivityService activities, HealthSleepService
             kpisPreviousYear = ActivityAnalytics.ComputeKpis(InYears(currentYear - 1, currentYear - 1), "previous_year"),
             kpisTwoYearsAgo = ActivityAnalytics.ComputeKpis(InYears(currentYear - 2, currentYear - 2), "two_years_ago"),
             profile,
+            syncWarning = activities.SyncWarning,
             sleep = await sleep.GetSummaryAsync(profile.id)
         });
     }

@@ -69,6 +69,9 @@ builder.Services.AddSingleton(services => new GarminTokenStore(
     Path.Combine(builder.Environment.ContentRootPath, "Data", "garmin-token.json"),
     builder.Configuration["GARMIN_PERSONAL_API_KEY"] ?? ""));
 builder.Services.AddSingleton<GarminService>();
+builder.Services.AddSingleton(services => new GarminActivityStore(
+    Path.Combine(builder.Environment.ContentRootPath, "Data", "garmin-activities.json"),
+    builder.Configuration["GARMIN_PERSONAL_API_KEY"] ?? ""));
 builder.Services.AddSingleton<IActivityStreams>(services => services.GetRequiredService<GarminService>());
 builder.Services.AddSingleton<ShoeService>();
 builder.Services.AddSingleton<ActivityService>();
