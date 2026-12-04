@@ -65,6 +65,9 @@ builder.Services.AddHttpClient("Garmin", client =>
 {
     AllowAutoRedirect = false,
 });
+builder.Services.AddSingleton(services => new GarminTokenStore(
+    Path.Combine(builder.Environment.ContentRootPath, "Data", "garmin-token.json"),
+    builder.Configuration["GARMIN_PERSONAL_API_KEY"] ?? ""));
 builder.Services.AddSingleton<GarminService>();
 builder.Services.AddSingleton<IActivityStreams>(services => services.GetRequiredService<GarminService>());
 builder.Services.AddSingleton<ShoeService>();

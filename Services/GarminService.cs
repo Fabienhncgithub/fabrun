@@ -3,11 +3,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using FabRun.Api.Models;
+using FabRun.Api.Infrastructure.Persistence;
 
 namespace FabRun.Api.Services;
 
 // Personal API: a single account configured by the owner of this private dashboard.
-public sealed class GarminService(IHttpClientFactory clients, IConfiguration config) : FabRun.Api.Abstractions.External.IActivityStreams
+public sealed class GarminService(IHttpClientFactory clients, IConfiguration config, GarminTokenStore? tokenStore = null) : FabRun.Api.Abstractions.External.IActivityStreams
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(15);
     private const int WeightLookbackDays = 180;
@@ -359,9 +360,16 @@ public sealed class GarminService(IHttpClientFactory clients, IConfiguration con
         {
             // Another request may already have replaced the rejected token.
             if (accessToken is not null && accessToken != rejected && tokenExpires > DateTimeOffset.UtcNow) return;
+            if (tokenStore is not null && await tokenStore.LoadAsync(rejected) is { } cached)
+            {
+                accessToken = cached.AccessToken;
+                tokenExpires = cached.ExpiresAt;
+                return;
+            }
             using var request = new HttpRequestMessage(HttpMethod.Post,
                 "personalapitoken-service/personal-api/personal-api-key/token");
             request.Headers.Authorization = new AuthenticationHeaderValue("ApiKey", config["GARMIN_PERSONAL_API_KEY"]);
+            request.Headers.Accept.ParseAdd("*/*");
             using var response = await client.SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
             var payload = (await response.Content.ReadAsStringAsync(ct)).Trim();
@@ -381,7 +389,8 @@ public sealed class GarminService(IHttpClientFactory clients, IConfiguration con
             if (string.IsNullOrWhiteSpace(token) || token.Any(char.IsWhiteSpace))
                 throw new JsonException("Invalid Garmin access token.");
             accessToken = token;
-            tokenExpires = DateTimeOffset.UtcNow.AddHours(23);
+            tokenExpires = GarminTokenStore.Expiration(token);
+            if (tokenStore is not null) await tokenStore.SaveAsync(token, tokenExpires);
         }
         finally { tokenGate.Release(); }
     }
